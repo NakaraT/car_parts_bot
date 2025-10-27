@@ -14,6 +14,7 @@ async def notify_manager(order_data: dict, user_info: dict, order_id: int):
         part_number_display = order_data.get('part_number') or 'Не указан'
         customer_notes_display = order_data.get('customer_notes') or 'Отсутствуют'
 
+
         # Формируем сообщение для менеджера
         manager_message = (
             "🆕 **Новый заказ!**\n\n"
