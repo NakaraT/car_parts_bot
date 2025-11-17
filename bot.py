@@ -12,8 +12,9 @@ from handlers.registration import router as registration_router
 from handlers.order import router as order_router
 from handlers.my_requests import router as my_requests_router
 from handlers.profile import router as profile_router
-from handlers.admin import router as admin_router
-from handlers.help import router as help_router  # Новый роутер
+from handlers.help import router as help_router
+from handlers.admin_improved import router as admin_improved_router
+from handlers.admin_callbacks import router as admin_callbacks_router
 
 logging.basicConfig(level=logging.INFO)
 
@@ -37,12 +38,11 @@ async def main():
     dp.include_router(order_router)
     dp.include_router(my_requests_router)
     dp.include_router(profile_router)
-    dp.include_router(admin_router)
-    dp.include_router(help_router)  # Регистрируем help роутер
+    dp.include_router(admin_improved_router)
+    dp.include_router(admin_callbacks_router)
+    dp.include_router(help_router)
 
     print("✅ Бот запускается...")
-
-    # Запуск бота
     await dp.start_polling(bot)
 
 

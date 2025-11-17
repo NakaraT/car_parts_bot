@@ -4,16 +4,15 @@ from sqlalchemy.orm import relationship
 from datetime import datetime
 import pytz
 
+# Создаем Base здесь
 Base = declarative_base()
 
 # Московская временная зона
 MOSCOW_TZ = pytz.timezone('Europe/Moscow')
 
-
 def get_moscow_time():
     """Возвращает текущее время в московском часовом поясе как naive datetime"""
     return datetime.now(MOSCOW_TZ).replace(tzinfo=None)
-
 
 class User(Base):
     __tablename__ = 'users'
@@ -31,12 +30,11 @@ class User(Base):
     has_completed_order = Column(Boolean, default=False)
     is_admin = Column(Boolean, default=False)
 
-
 class Order(Base):
     __tablename__ = 'orders'
 
-    id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, nullable=False)
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     vin = Column(String(17), nullable=False)
     part_number = Column(String(50), nullable=False)
     part_name = Column(String(200))

@@ -1,61 +1,77 @@
 from aiogram import Bot
+from database.base import db
+from database.models import Order, User
+from sqlalchemy import select
 from config.config import config
+from utils.bot_utils import send_message, safe_close_bot
 
 
-async def notify_manager(order_data: dict, user_info: dict, order_id: int):
-    """Отправляет уведомление менеджеру о новом заказе"""
-    bot = None
+async def notify_manager(order_id: int, bot: Bot):
+    """Уведомление менеджера о новом заказе"""
     try:
-        bot = Bot(token=config.BOT_TOKEN)
+        async for session in db.get_session():
+            # Получаем полную информацию о заказе
+            result = await session.execute(
+                select(Order, User)
+                .join(User, Order.user_id == User.id)
+                .where(Order.id == order_id)
+            )
+            order_with_user = result.first()
 
-        # Форматируем значения для отображения
-        car_model_display = order_data.get('car_model') or 'Не указана'
-        car_year_display = order_data.get('car_year') or 'Не указан'
-        part_number_display = order_data.get('part_number') or 'Не указан'
-        customer_notes_display = order_data.get('customer_notes') or 'Отсутствуют'
+            if not order_with_user:
+                print(f"❌ Заказ {order_id} не найден")
+                return False
 
+            order, user = order_with_user
 
-        # Формируем сообщение для менеджера
-        manager_message = (
-            "🆕 **Новый заказ!**\n\n"
-            f"📋 **Заказ №{order_id}**\n"
-            f"👤 Пользователь: @{user_info.get('username', 'Нет username')}\n"
-            f"🆔 ID: {user_info.get('user_id')}\n"
-        )
+            # Форматируем сообщение для менеджера
+            manager_message = (
+                "🆕 **НОВЫЙ ЗАКАЗ!**\n\n"
+                f"📋 **Заказ №{order.id}**\n"
+                f"👤 **Клиент:** {user.first_name or 'Не указано'} {user.last_name or ''}\n"
+                f"📱 **Username:** @{user.username or 'нет'}\n"
+                f"🆔 **TG ID:** {user.telegram_id}\n\n"
+            )
 
-        # Добавляем контактные данные, если есть
-        if order_data.get('customer_phone'):
-            manager_message += f"📱 Телефон: {order_data['customer_phone']}\n"
-            if order_data.get('customer_name'):
-                manager_message += f"👤 Имя: {order_data['customer_name']}\n"
-        else:
-            manager_message += "📱 Телефон: ❌ НЕ УКАЗАН\n"
-            manager_message += "⚠️ **ВНИМАНИЕ:** Пользователь не указал телефон!\n"
+            # Контактные данные
+            if order.customer_phone:
+                manager_message += f"📞 **Телефон:** {order.customer_phone}\n"
+            else:
+                manager_message += "📞 **Телефон:** ❌ НЕ УКАЗАН\n"
 
-        manager_message += (
-            f"\n🚗 **Автомобиль:**\n"
-            f"• Модель: {car_model_display}\n"
-            f"• Год: {car_year_display}\n"
-            f"• VIN: {order_data['vin']}\n\n"
-            f"🔧 **Запчасть:**\n"
-            f"• Наименование: {order_data['part_name']}\n"
-            f"• Артикул: {part_number_display}\n\n"
-            f"💬 **Комментарии клиента:** {customer_notes_display}"
-        )
+            # Данные автомобиля
+            manager_message += (
+                f"\n🚗 **Автомобиль:**\n"
+                f"• Модель: {order.car_model or 'Не указана'}\n"
+                f"• Год: {order.car_year or 'Не указан'}\n"
+                f"• VIN: {order.vin}\n\n"
+            )
 
-        # Используем безопасную отправку
-        success = await send_message(bot, config.ADMIN_ID, manager_message, parse_mode="Markdown")
+            # Данные запчасти
+            manager_message += (
+                f"🔧 **Запчасть:**\n"
+                f"• Наименование: {order.part_name or 'Не указано'}\n"
+                f"• Артикул: {order.part_number or 'Не указан'}\n"
+                f"• Количество: {order.quantity}\n\n"
+            )
 
-        if success:
-            print(f"✅ Уведомление менеджеру отправлено для заказа {order_id}")
-        else:
-            print(f"❌ Не удалось отправить уведомление менеджеру для заказа {order_id}")
+            # Адрес и комментарий
+            manager_message += (
+                f"📍 **Адрес доставки:** {order.delivery_address or 'Не указан'}\n"
+                f"💬 **Комментарий:** {order.customer_notes or 'Отсутствует'}\n\n"
+                f"🕒 **Время заказа:** {order.created_at.strftime('%d.%m.%Y %H:%M')}"
+            )
 
-        return success
+            # Отправляем сообщение менеджеру
+            success = await send_message(bot, config.ADMIN_ID, manager_message, parse_mode="Markdown")
+
+            if success:
+                print(f"✅ Уведомление менеджеру отправлено для заказа {order_id}")
+            else:
+                print(f"❌ Не удалось отправить уведомление менеджеру для заказа {order_id}")
+
+            return success
 
     except Exception as e:
         print(f"❌ Ошибка в notify_manager: {e}")
         return False
-    finally:
-        if bot:
-            await safe_close_bot(bot)

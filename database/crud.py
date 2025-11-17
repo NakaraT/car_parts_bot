@@ -128,10 +128,15 @@ class OrderCRUD:
                            delivery_address: str, part_name: str = None, car_model: str = None,
                            car_year: int = None, quantity: int = 1, customer_notes: str = None,
                            customer_phone: str = None, customer_name: str = None) -> Order:
+
+        # ИСПРАВЛЕНИЕ: Если part_number None, устанавливаем значение по умолчанию
+        if part_number is None:
+            part_number = "Не указан"
+
         order = Order(
             user_id=user_id,
             vin=vin,
-            part_number=part_number,
+            part_number=part_number,  # Теперь никогда не будет None
             part_name=part_name,
             car_model=car_model,
             car_year=car_year,
@@ -146,9 +151,7 @@ class OrderCRUD:
         await session.commit()
         await session.refresh(order)
 
-        # Отмечаем, что пользователь сделал заказ
         await UserCRUD.mark_order_completed(session, user_id)
-
         return order
 
     @staticmethod

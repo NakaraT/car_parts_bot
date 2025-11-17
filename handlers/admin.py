@@ -3,7 +3,7 @@ from aiogram.types import Message, CallbackQuery
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 
-from database.models import Order
+
 from utils.states import AdminState
 from database.crud import OrderCRUD, UserCRUD
 from database.base import db
